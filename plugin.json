@@ -1,7 +1,7 @@
 {
   "name": "ai-software-factory",
   "displayName": "AI Software Factory",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "AI 软件工厂武器包（Antigravity 架构阅卷 × Codex CLI 单点执行）：支持「用武器包，来做这个***项目」新项目起盘、「用武器包，来抢救这个项目」烂尾抢救与熔断重构，以及 worktree 隔离自动化派工与 Gate 0 反作弊验收。",
   "repository": "https://github.com/panpeng1225-lang/ai-software-factory",
   "suggestedPrompts": [

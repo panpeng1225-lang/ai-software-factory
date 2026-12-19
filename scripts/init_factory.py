@@ -116,7 +116,7 @@ def init_factory(repo: Path, stack: str, existing: bool, force: bool = False) ->
                 f"[limits.ratchet_max_lines]\n{lines}",
             )
         toml_dst.parent.mkdir(parents=True, exist_ok=True)
-        toml_dst.write_text(raw, encoding="utf-8", newline="\n")
+        toml_dst.write_bytes(raw.replace("\r\n", "\n").encode("utf-8"))
         created.append("docs/factory/factory.toml")
 
     hook_installed = _install_pre_commit(repo)
