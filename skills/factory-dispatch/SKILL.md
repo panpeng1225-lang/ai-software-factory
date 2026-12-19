@@ -1,6 +1,6 @@
 ---
 name: factory-dispatch
-description: Dispatch an atomic coding task to Codex-A or a disposable-worktree red-team audit to Codex-B using the deterministic dispatch.py harness, enforcing BASE-commit verifier integrity, Gate 0 anti-cheat, whitelist isolation, and max-1 auto-retry safety valve. Use whenever implementing a feature/fix or running a pre-release red-team review in a factory-governed repository.
+description: Dispatch an atomic coding task to Codex-A or a disposable-worktree red-team audit to Codex-B using the deterministic dispatch.py harness, enforcing BASE-commit verifier integrity, Gate 0 anti-cheat, whitelist isolation, and max-1 auto-retry safety valve. Use whenever implementing a feature/fix, running a pre-release red-team review, or when the user says "用武器包派活" / "用武器包验收" / "用武器包红队审查" in a factory-governed repository.
 ---
 
 # Factory Dispatch (Coding & Red-Team Execution)
