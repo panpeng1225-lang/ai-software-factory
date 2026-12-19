@@ -1,0 +1,71 @@
+[project]
+name = "__PROJECT_NAME__"
+stack = "__STACK__"
+max_files_per_task = 5
+
+[protected]
+# Workers may never modify these paths; dispatch.py enforces BASE-commit integrity.
+paths = [
+  "factory_verify",
+  "docs/factory/factory.toml",
+  ".frozen_baseline.json",
+  "tests/acceptance",
+  "conftest.py",
+  "pyproject.toml",
+  "package.json",
+]
+
+[frozen]
+baseline_file = ".frozen_baseline.json"
+required = false
+
+[docs.governance]
+"AGENTS.md" = 50
+"ARCHITECTURE.md" = 80
+"docs/factory/TASK_DISPATCH.md" = 120
+"docs/factory/EXECUTION_REPORT.md" = 100
+
+[docs.optional_governance]
+"docs/CORE_REFERENCE.md" = 150
+
+[docs]
+product_doc_globs = [
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE.md",
+  ".github/**/*.md",
+  "docs/public/**/*.md",
+]
+
+[limits]
+default_max_lines = 300
+code_extensions = [".py", ".ts", ".tsx", ".js", ".jsx", ".go"]
+
+[limits.glob_max_lines]
+"**/*.tsx" = 400
+"**/generated/**" = 2000
+
+[limits.ratchet_max_lines]
+# Legacy files already exceeding default_max_lines are grandfathered here (only allowed to shrink).
+
+[boundaries]
+# Example: core = ["server", "web"]
+
+[encoding]
+crlf_globs = ["*.cmd", "**/*.cmd", "*.bat", "**/*.bat"]
+utf16le_bom_globs = ["*.vbs", "**/*.vbs"]
+
+[circuit_breaker]
+max_monkey_patches_per_file = 3
+max_module_fixes_in_window = 3
+
+[contracts]
+check_cmd = ""
+drift_cmd = ""
+timeout_seconds = 60
+
+[tests]
+fast_cmd = "__FAST_CMD__"
+full_cmd = "__FULL_CMD__"
+fast_timeout_seconds = 60
+full_timeout_seconds = 180

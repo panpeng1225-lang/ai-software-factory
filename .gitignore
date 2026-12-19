@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.factory_metrics.jsonl
+.DS_Store
+Thumbs.db

@@ -1,0 +1,12 @@
+{
+  "name": "ai-software-factory",
+  "displayName": "AI Software Factory",
+  "version": "2.0.0",
+  "description": "Architect-and-grader software factory for Antigravity + Codex CLI: worktree-isolated dispatch, anti-cheat Gate 0, modular 5-gate verification, doc anti-sprawl, and legacy project rescue.",
+  "repository": "https://github.com/panpeng1225-lang/ai-software-factory",
+  "suggestedPrompts": [
+    "用软件工厂给这个新项目起盘（factory-bootstrap）",
+    "写任务单并通过 dispatch.py 派给 Codex-A 执行并验收（factory-dispatch）",
+    "启动软件工厂烂尾抢救或熔断重构（factory-rebaseline）"
+  ]
+}
