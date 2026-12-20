@@ -41,11 +41,29 @@ def _resolve_codex() -> list[str]:
     raise FileNotFoundError("Codex CLI not found in PATH")
 
 
-def _preflight_codex(codex_cmd: list[str]) -> None:
+def _preflight_codex(codex_cmd: list[str]) -> bool:
+    """Verify codex exec support and return True if Desktop CLI (>=0.179, uses --sandbox)."""
     proc = subprocess.run(codex_cmd + ["exec", "--help"], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=20, check=False)
-    if proc.returncode != 0 or "--ephemeral" not in proc.stdout or "--full-auto" not in proc.stdout:
-        raise RuntimeError("codex exec preflight failed: missing --ephemeral or --full-auto support")
+    has_sandbox = "--sandbox" in proc.stdout or "-s," in proc.stdout
+    has_full_auto = "--full-auto" in proc.stdout
+    if proc.returncode != 0 or "--ephemeral" not in proc.stdout or not (has_sandbox or has_full_auto):
+        raise RuntimeError("codex exec preflight failed: missing --ephemeral or sandbox/full-auto support")
+    return not has_full_auto
+
+
+def _build_codex_cmd(codex: list[str], cwd: Path, out_file: Path, model: str | None,
+                     effort: str, prompt: str, *, read_only: bool = False,
+                     desktop_cli: bool = True) -> list[str]:
+    sandbox = "read-only" if read_only else "danger-full-access"
+    cmd = codex + ["exec", "-C", str(cwd)]
+    if desktop_cli or read_only:
+        cmd.extend(["-s", sandbox, "-c", "approval_policy=never"])
+    else:
+        cmd.append("--full-auto")
+    cmd.extend(["-c", "mcp_servers.node_repl.enabled=false", "--ephemeral", "-o", str(out_file),
+                "-m", model or "gpt-6.3-astra", "-c", f"model_reasoning_effort={effort}", prompt])
+    return cmd
 
 
 def _run_base_verifier(repo: Path, base: str, worktree: Path, mode: str) -> tuple[int, dict]:
@@ -83,7 +101,8 @@ def _record_metrics(repo: Path, entry: dict) -> None:
 
 
 def run_code_dispatch(repo: Path, task_id: str, model: str | None, timeout: int,
-                      worker_cmd: str | None, keep_worktree: bool) -> tuple[int, dict]:
+                      worker_cmd: str | None, keep_worktree: bool,
+                      effort: str = "medium") -> tuple[int, dict]:
     t0 = time.perf_counter()
     dirty = _git(repo, "status", "--porcelain").stdout.strip()
     if dirty:
@@ -111,17 +130,15 @@ def run_code_dispatch(repo: Path, task_id: str, model: str | None, timeout: int,
                                     encoding="utf-8", errors="replace", timeout=timeout, check=False)
         else:
             codex = _resolve_codex()
-            _preflight_codex(codex)
+            desktop_cli = _preflight_codex(codex)
             prompt = (f"Read AGENTS.md and docs/factory/TASK_DISPATCH.md. Complete {task_id} strictly within "
                       f"Whitelist, run python -m factory_verify --fast (stop after 2 failures and mark BLOCKED; "
                       f"mark BLOCKED_ENV on sandbox errors without editing tests), overwrite "
                       f"docs/factory/EXECUTION_REPORT.md, and do NOT run git commit.")
-            cmd = codex + ["exec", "-C", str(wt), "--full-auto", "--ephemeral", "-o", str(last_msg)]
-            if model:
-                cmd.extend(["-m", model])
-            cmd.append(prompt)
-            w_proc = subprocess.run(cmd, cwd=wt, capture_output=True, text=True,
+            cmd = _build_codex_cmd(codex, wt, last_msg, model, effort, prompt, desktop_cli=desktop_cli)
+            w_proc = subprocess.run(cmd, cwd=wt, input="", capture_output=True, text=True,
                                     encoding="utf-8", errors="replace", timeout=timeout, check=False)
+            result["last_message_file"] = str(last_msg)
 
         result["worker_returncode"] = w_proc.returncode
         gate0_errors = audit_worktree(wt, base, whitelist, cfg, override)
@@ -156,7 +173,8 @@ def run_code_dispatch(repo: Path, task_id: str, model: str | None, timeout: int,
 
 
 def run_redteam_dispatch(repo: Path, focus: str, model: str | None, timeout: int,
-                         out_file: Path, worker_cmd: str | None) -> tuple[int, dict]:
+                         out_file: Path, worker_cmd: str | None,
+                         effort: str = "medium") -> tuple[int, dict]:
     t0 = time.perf_counter()
     head = _git(repo, "rev-parse", "HEAD").stdout.strip()
     wt = Path(tempfile.mkdtemp(prefix="factory_redteam_"))
@@ -169,14 +187,11 @@ def run_redteam_dispatch(repo: Path, focus: str, model: str | None, timeout: int
             out_file.write_text(proc.stdout or proc.stderr, encoding="utf-8")
         else:
             codex = _resolve_codex()
-            _preflight_codex(codex)
+            desktop_cli = _preflight_codex(codex)
             prompt = (f"Red-team audit (disposable worktree): stress-test {focus} with real temp files, "
                       f"concurrency, and failure boundaries. Report P0/P1/P2 findings with reproduction evidence.")
-            cmd = codex + ["exec", "-C", str(wt), "--full-auto", "--ephemeral", "-o", str(out_file)]
-            if model:
-                cmd.extend(["-m", model])
-            cmd.append(prompt)
-            proc = subprocess.run(cmd, cwd=wt, capture_output=True, text=True,
+            cmd = _build_codex_cmd(codex, wt, out_file, model, effort, prompt, desktop_cli=desktop_cli)
+            proc = subprocess.run(cmd, cwd=wt, input="", capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=timeout, check=False)
         summary = {"mode": "redteam", "head": head, "returncode": proc.returncode,
                    "report_file": str(out_file), "duration_seconds": round(time.perf_counter() - t0, 2)}
@@ -185,13 +200,37 @@ def run_redteam_dispatch(repo: Path, focus: str, model: str | None, timeout: int
         _remove_worktree(repo, wt)
 
 
+def run_recon_dispatch(repo: Path, focus: str, model: str | None, effort: str, timeout: int,
+                       out_file: Path, worker_cmd: str | None) -> tuple[int, dict]:
+    """Read-only codebase recon or diff pre-audit (offloads heavy reading from Architect to Codex-B)."""
+    t0 = time.perf_counter()
+    if worker_cmd:
+        proc = subprocess.run(worker_cmd, cwd=repo, shell=True, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=timeout, check=False)
+        out_file.write_text(proc.stdout or proc.stderr, encoding="utf-8")
+    else:
+        codex = _resolve_codex()
+        desktop_cli = _preflight_codex(codex)
+        prompt = (f"Read-only reconnaissance/pre-audit on: {focus}. Do NOT edit any files. "
+                  f"Return a concise structured summary (<=15 lines) with exact file paths, line numbers, "
+                  f"key symbols/contracts, and concrete risks or defects.")
+        cmd = _build_codex_cmd(codex, repo, out_file, model, effort, prompt,
+                               read_only=True, desktop_cli=desktop_cli)
+        proc = subprocess.run(cmd, cwd=repo, input="", capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=timeout, check=False)
+    summary = {"mode": "recon", "returncode": proc.returncode,
+               "report_file": str(out_file), "duration_seconds": round(time.perf_counter() - t0, 2)}
+    return proc.returncode, summary
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Worktree-isolated Codex CLI dispatcher")
-    parser.add_argument("--mode", choices=("code", "redteam"), required=True)
+    parser.add_argument("--mode", choices=("code", "redteam", "recon"), required=True)
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--task-id", default="TASK-000")
     parser.add_argument("--focus", default="changed modules and real failure boundaries")
-    parser.add_argument("--model")
+    parser.add_argument("--model", default="gpt-6.3-astra")
+    parser.add_argument("--effort", choices=("low", "medium", "high"))
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--out-file", type=Path, default=Path(tempfile.gettempdir()) / "factory_redteam_report.md")
     parser.add_argument("--worker-cmd", help="Override worker command for deterministic offline testing")
@@ -199,12 +238,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     repo = args.repo.resolve()
+    effort = args.effort or ("low" if args.mode == "recon" else "medium")
     if args.mode == "code":
         code, report = run_code_dispatch(repo, args.task_id, args.model, args.timeout,
-                                         args.worker_cmd, args.keep_worktree_on_pass)
+                                         args.worker_cmd, args.keep_worktree_on_pass, effort=effort)
+    elif args.mode == "recon":
+        code, report = run_recon_dispatch(repo, args.focus, args.model, effort, args.timeout,
+                                          args.out_file, args.worker_cmd)
     else:
         code, report = run_redteam_dispatch(repo, args.focus, args.model, args.timeout,
-                                            args.out_file, args.worker_cmd)
+                                            args.out_file, args.worker_cmd, effort=effort)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return code
 

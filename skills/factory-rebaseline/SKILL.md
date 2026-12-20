@@ -1,6 +1,6 @@
 ---
 name: factory-rebaseline
-description: Rescue a chaotic/degraded AI-edited repository (Route B clean restart) OR execute a planned glue-circuit-breaker refactor (unfreezing core to extract clean plugin/profile ports) using a safe 6-step surgical procedure with data/secret audits and Golden Master tests. Use whenever the user says "用武器包，来抢救这个项目", "用武器包重构", or asks to rescue/rebaseline an existing messy repo.
+description: Rescue a chaotic/degraded AI-edited repository (Route B clean restart) OR execute a planned glue-circuit-breaker refactor (unfreezing core to extract clean plugin/profile ports) using a safe 6-step surgical procedure with data/secret audits and Golden Master tests. Use whenever the user says "用武器包，来抢救这个项目", "用武器包重构" (or "用武器库，来抢救这个项目" / "用武器库重构"), or asks to rescue/rebaseline an existing messy repo.
 ---
 
 # Factory Rebaseline (Legacy Rescue & Circuit-Breaker Refactor)

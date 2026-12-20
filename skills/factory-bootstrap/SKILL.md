@@ -1,6 +1,6 @@
 ---
 name: factory-bootstrap
-description: Bootstrap a new software project on Day 1 with the AI Software Factory foundation (4-doc governance, contracts/, factory.toml, modular factory_verify/ gates, .gitattributes, and pre-commit hook). Use when starting a brand-new repository or when the user says "用武器包，来做这个***项目", "用武器包起盘", or asks to set up the software factory in a clean project.
+description: Bootstrap a new software project on Day 1 with the AI Software Factory foundation (4-doc governance, contracts/, factory.toml, modular factory_verify/ gates, .gitattributes, and pre-commit hook). Use when starting a brand-new repository or when the user says "用武器包，来做这个***项目", "用武器包起盘" (or the same phrases with "武器库" instead of "武器包", e.g. "用武器库，来做这个***项目", "用武器库起盘"), or asks to set up the software factory in a clean project.
 ---
 
 # Factory Bootstrap (Day-1 Project Setup)
